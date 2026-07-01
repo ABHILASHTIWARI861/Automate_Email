@@ -1,0 +1,91 @@
+import os
+import asyncio
+from dotenv import load_dotenv
+from telethon import TelegramClient, events
+from telethon.sessions import StringSession
+from llm_helper import generate_internship_email
+from email_sender import send_email
+
+load_dotenv()
+
+API_ID = os.environ.get("TELEGRAM_API_ID")
+API_HASH = os.environ.get("TELEGRAM_API_HASH")
+TARGET_CHANNEL = os.environ.get("TARGET_CHANNEL")
+TARGET_BATCH = os.environ.get("TARGET_BATCH", "2027")
+USER_PROFILE = os.environ.get("USER_PROFILE", "Student")
+
+# Initialize the client using a StringSession
+SESSION_STRING = os.environ.get("TELEGRAM_SESSION_STRING", "")
+client = TelegramClient(StringSession(SESSION_STRING), int(API_ID) if API_ID else 0, API_HASH)
+
+@client.on(events.NewMessage(chats=TARGET_CHANNEL))
+async def handle_new_message(event):
+    message_text = event.message.message
+    if not message_text:
+        return
+        
+    print(f"\nNew message received from {TARGET_CHANNEL}")
+    
+    # Check if the message is for the target batch
+    if TARGET_BATCH in message_text:
+        print(f"Found keyword '{TARGET_BATCH}'! Generating email draft...")
+        
+        # 1. Draft the email
+        email_data = generate_internship_email(message_text, USER_PROFILE)
+        
+        if "error" in email_data:
+            print("Error generating email:", email_data["error"])
+            return
+            
+        recipient = email_data.get("recipient_email")
+        subject = email_data.get("subject")
+        body = email_data.get("body")
+        
+        if not recipient:
+            print("Could not find a recipient email in the message.")
+            return
+            
+        print(f"Draft ready. Sending email to {recipient}...")
+        
+        # 2. Send the email
+        success = send_email(recipient, subject, body)
+        
+        if success:
+            print(f"Email sent successfully to {recipient}!")
+            # 3. Notify the user in "Saved Messages"
+            notification = (
+                f"✅ **Automated Internship Application Sent!**\n\n"
+                f"**To:** {recipient}\n"
+                f"**Subject:** {subject}\n\n"
+                f"**Original Message Preview:**\n{message_text[:100]}...\n\n"
+                f"**Body Sent:**\n{body}"
+            )
+            await client.send_message('me', notification)
+        else:
+            print("Failed to send email. Check SMTP settings.")
+            await client.send_message('me', "❌ Failed to send automated email. Please check your SMTP settings in .env.")
+    else:
+        print(f"Message does not contain the target batch '{TARGET_BATCH}'. Ignored.")
+
+async def main():
+    if not API_ID or not API_HASH:
+        print("Error: TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in .env")
+        return
+        
+    print("Starting Userbot... (You may be asked to enter your phone number and OTP)")
+    await client.start()
+    
+    if not SESSION_STRING:
+        print("\n" + "="*50)
+        print("IMPORTANT: This is your TELEGRAM_SESSION_STRING.")
+        print("Copy the string below and add it to your .env file:")
+        print(client.session.save())
+        print("="*50 + "\n")
+        
+    print(f"Bot is running! Listening for messages from {TARGET_CHANNEL} containing '{TARGET_BATCH}'...")
+    
+    # Run the client until disconnected
+    await client.run_until_disconnected()
+
+if __name__ == "__main__":
+    asyncio.run(main())

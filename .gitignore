@@ -1,0 +1,12 @@
+# Environments
+.env
+.env.example
+
+# Telegram Session
+userbot_session.session
+*.session
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
