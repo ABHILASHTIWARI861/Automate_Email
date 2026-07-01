@@ -14,6 +14,7 @@ API_HASH = os.environ.get("TELEGRAM_API_HASH")
 TARGET_CHANNEL = os.environ.get("TARGET_CHANNEL")
 TARGET_BATCH = os.environ.get("TARGET_BATCH", "2027")
 USER_PROFILE = os.environ.get("USER_PROFILE", "Student")
+RESUME_FILENAME = os.environ.get("RESUME_FILENAME", "Resume_UACD.pdf")
 
 # Initialize the client using a StringSession
 SESSION_STRING = os.environ.get("TELEGRAM_SESSION_STRING", "")
@@ -49,7 +50,7 @@ async def handle_new_message(event):
         print(f"Draft ready. Sending email to {recipient}...")
         
         # 2. Send the email
-        success = send_email(recipient, subject, body)
+        success = send_email(recipient, subject, body, RESUME_FILENAME)
         
         if success:
             print(f"Email sent successfully to {recipient}!")
