@@ -1,5 +1,6 @@
 import os
 import asyncio
+from aiohttp import web
 from dotenv import load_dotenv
 from telethon import TelegramClient, events
 from telethon.sessions import StringSession
@@ -67,10 +68,27 @@ async def handle_new_message(event):
     else:
         print(f"Message does not contain the target batch '{TARGET_BATCH}'. Ignored.")
 
+async def handle(request):
+    return web.Response(text="Bot is perfectly running in the background!")
+
+async def start_dummy_server():
+    """Start a dummy web server to satisfy Render's port binding requirement for Free Web Services."""
+    app = web.Application()
+    app.router.add_get('/', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 8080))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+    print(f"🌐 Dummy web server started on port {port}")
+
 async def main():
     if not API_ID or not API_HASH:
         print("Error: TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in .env")
         return
+        
+    # Start the dummy web server first
+    await start_dummy_server()
         
     print("Starting Userbot... (You may be asked to enter your phone number and OTP)")
     await client.start()

@@ -1,3 +1,4 @@
 google-generativeai
 telethon
 python-dotenv
+aiohttp
