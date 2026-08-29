@@ -1,6 +1,7 @@
 # Environments
 .env
 .env.example
+venv/
 
 # Telegram Session
 userbot_session.session

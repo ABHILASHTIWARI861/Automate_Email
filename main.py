@@ -36,7 +36,9 @@ async def handle_new_message(event):
         email_data = generate_internship_email(message_text, USER_PROFILE)
         
         if "error" in email_data:
-            print("Error generating email:", email_data["error"])
+            err_msg = email_data["error"]
+            print("Error generating email:", err_msg)
+            await client.send_message('me', f"⚠️ **Email Generation Failed**\n\nError: {err_msg}")
             return
             
         recipient = email_data.get("recipient_email")
@@ -45,6 +47,7 @@ async def handle_new_message(event):
         
         if not recipient:
             print("Could not find a recipient email in the message.")
+            await client.send_message('me', f"⚠️ **No Recipient Email Found**\n\nFound post for batch {TARGET_BATCH}, but could not extract a valid email address to apply.")
             return
             
         print(f"Draft ready. Sending email to {recipient}...")

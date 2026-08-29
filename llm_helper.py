@@ -6,14 +6,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 def generate_internship_email(channel_message: str, user_profile: str) -> dict:
-    api_key = os.environ.get("GEMINI_API_KEY")
+    api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        print("Warning: GEMINI_API_KEY not found in .env")
+        print("Warning: GROQ_API_KEY not found in .env")
         return {"error": "API key not found"}
 
-    # Using the REST API directly to avoid SDK deprecation issues
-    model_name = "gemini-1.5-flash-latest"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+    url = "https://api.groq.com/openai/v1/chat/completions"
     
     prompt = f"""
     You are an AI assistant helping a student write an internship application email.
@@ -37,31 +35,48 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     """
     
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "response_mime_type": "application/json"
-        }
+        "model": "qwen/qwen3.6-27b",
+        "messages": [
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ],
+        "temperature": 0.7
+    }
+    
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
     }
     
     try:
-        response = requests.post(url, json=payload, headers={"Content-Type": "application/json"})
+        response = requests.post(url, json=payload, headers=headers)
         response.raise_for_status()
         
         data = response.json()
-        text = data['candidates'][0]['content']['parts'][0]['text']
+        text = data['choices'][0]['message']['content'].strip()
         
-        # Clean up any potential markdown formatting the model might add (like ```json ... ```)
-        text = text.strip()
-        if text.startswith("```json"):
-            text = text[7:]
-        if text.endswith("```"):
-            text = text[:-3]
+        # Remove thinking blocks if present (e.g. <think>...</think>)
+        if "<think>" in text and "</think>" in text:
+            text = text.split("</think>")[-1].strip()
             
+        # Clean markdown code block formatting if returned by LLM
+        if "```" in text:
+            parts = text.split("```")
+            for part in parts:
+                cleaned = part.strip()
+                if cleaned.startswith("json"):
+                    cleaned = cleaned[4:].strip()
+                if cleaned.startswith("{") and cleaned.endswith("}"):
+                    text = cleaned
+                    break
+        
         result = json.loads(text.strip())
         return result
         
     except Exception as e:
-        print(f"Error calling Gemini API: {e}")
+        print(f"Error calling Groq API: {e}")
         try:
             print(f"Response details: {response.text}")
         except:
