@@ -11,7 +11,11 @@ load_dotenv()
 
 API_ID = os.environ.get("TELEGRAM_API_ID")
 API_HASH = os.environ.get("TELEGRAM_API_HASH")
-TARGET_CHANNEL = os.environ.get("TARGET_CHANNEL")
+raw_channel = os.environ.get("TARGET_CHANNEL", "")
+try:
+    TARGET_CHANNEL = int(raw_channel)
+except ValueError:
+    TARGET_CHANNEL = raw_channel
 TARGET_BATCH = os.environ.get("TARGET_BATCH", "2027")
 USER_PROFILE = os.environ.get("USER_PROFILE", "Student")
 RESUME_FILENAME = os.environ.get("RESUME_FILENAME", "Resume_UACD.pdf")
