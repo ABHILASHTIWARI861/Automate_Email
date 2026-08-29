@@ -27,6 +27,7 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     3. Write a professional and polite email body applying for this specific internship, matching the requirements with the student's profile.
     
     IMPORTANT RULES FOR THE EMAIL BODY:
+    - Do NOT output any reasoning, thinking process, or <think> tags.
     - Never include bracketed placeholders like [Phone Number], [LinkedIn/GitHub Profile Link], [Your Name], or [Company Name].
     - If contact details (Phone, LinkedIn, GitHub) are provided in the student's profile, include those actual details in the sign-off.
     - If contact details are not provided in the profile, cleanly end with just the student's name (e.g. "Best regards,\nAbhilash Tiwari").
@@ -41,14 +42,14 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     """
     
     payload = {
-        "model": "qwen/qwen3.6-27b",
+        "model": "groq/compound-mini",
         "messages": [
             {
                 "role": "user",
                 "content": prompt
             }
         ],
-        "temperature": 0.7
+        "temperature": 0.5
     }
     
     headers = {
@@ -63,36 +64,42 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
         data = response.json()
         text = data['choices'][0]['message']['content'].strip()
         
-        # 1. Remove thinking blocks if present (e.g. <think>...</think>)
+        # 1. Clean thinking blocks if present
         text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL).strip()
+        if "<think>" in text:
+            text = text.split("<think>")[0].strip()
+            
+        # 2. Clean markdown code block formatting
+        if "```" in text:
+            parts = text.split("```")
+            for part in parts:
+                cleaned = part.strip()
+                if cleaned.startswith("json"):
+                    cleaned = cleaned[4:].strip()
+                if cleaned.startswith("{") and cleaned.endswith("}"):
+                    text = cleaned
+                    break
         
-        # 2. Extract JSON object using regex
-        json_match = re.search(r'\{.*\}', text, flags=re.DOTALL)
-        if json_match:
-            text = json_match.group(0)
+        # 3. Parse JSON
+        result = json.loads(text.strip(), strict=False)
+        
+        # 4. Extra Guardrail: Strip any residual reasoning/thinking from body text
+        if "body" in result and isinstance(result["body"], str):
+            body_text = result["body"]
+            if "<think>" in body_text:
+                body_text = re.sub(r'<think>.*?(?:</think>|$)', '', body_text, flags=re.DOTALL).strip()
+            if "Thinking Process:" in body_text or "Deconstruct the Request:" in body_text:
+                lines = body_text.splitlines()
+                dear_idx = -1
+                for idx, line in enumerate(lines):
+                    if line.strip().startswith("Dear") or line.strip().startswith("Respected") or line.strip().startswith("Hi "):
+                        dear_idx = idx
+                        break
+                if dear_idx != -1:
+                    body_text = "\n".join(lines[dear_idx:])
+            result["body"] = body_text.strip()
             
-        try:
-            result = json.loads(text, strict=False)
-            return result
-        except Exception as parse_err:
-            print(f"JSON parse error ({parse_err}), attempting regex fallback extraction...")
-            
-            recipient_m = re.search(r'"recipient_email"\s*:\s*"([^"]*)"', text)
-            subject_m = re.search(r'"subject"\s*:\s*"([^"]*)"', text)
-            body_m = re.search(r'"body"\s*:\s*"([\s\S]*?)"\s*\}', text)
-            
-            rec_val = recipient_m.group(1) if recipient_m else ""
-            subj_val = subject_m.group(1) if subject_m else "Application for Internship"
-            body_val = body_m.group(1) if body_m else text
-            
-            # Unescape raw newlines/quotes
-            body_val = body_val.replace("\\n", "\n").replace('\\"', '"')
-            
-            return {
-                "recipient_email": rec_val,
-                "subject": subj_val,
-                "body": body_val
-            }
+        return result
         
     except Exception as e:
         print(f"Error calling Groq API: {e}")
