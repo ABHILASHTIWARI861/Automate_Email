@@ -88,13 +88,18 @@ async def start_dummy_server():
 
 async def main():
     if not API_ID or not API_HASH:
-        print("Error: TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in .env")
+        print("Error: TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in environment variables")
         return
         
     # Start the dummy web server first
     await start_dummy_server()
         
-    print("Starting Userbot... (You may be asked to enter your phone number and OTP)")
+    if not SESSION_STRING:
+        print("CRITICAL ERROR: TELEGRAM_SESSION_STRING is missing in environment variables!")
+        print("Please set TELEGRAM_SESSION_STRING in Render Environment Variables settings.")
+        return
+
+    print("Starting Userbot...")
     await client.start()
     
     if not SESSION_STRING:
