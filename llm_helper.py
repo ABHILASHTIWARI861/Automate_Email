@@ -1,5 +1,6 @@
 import os
 import json
+import re
 import requests
 from dotenv import load_dotenv
 
@@ -62,21 +63,14 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
         data = response.json()
         text = data['choices'][0]['message']['content'].strip()
         
-        # Remove thinking blocks if present (e.g. <think>...</think>)
-        if "<think>" in text and "</think>" in text:
-            text = text.split("</think>")[-1].strip()
-            
-        # Clean markdown code block formatting if returned by LLM
-        if "```" in text:
-            parts = text.split("```")
-            for part in parts:
-                cleaned = part.strip()
-                if cleaned.startswith("json"):
-                    cleaned = cleaned[4:].strip()
-                if cleaned.startswith("{") and cleaned.endswith("}"):
-                    text = cleaned
-                    break
+        # 1. Remove thinking blocks if present (e.g. <think>...</think>)
+        text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL).strip()
         
+        # 2. Extract JSON object using regex
+        json_match = re.search(r'\{.*\}', text, flags=re.DOTALL)
+        if json_match:
+            text = json_match.group(0)
+            
         result = json.loads(text.strip())
         return result
         
