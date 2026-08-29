@@ -21,7 +21,7 @@ USER_PROFILE = os.environ.get("USER_PROFILE", "Student")
 RESUME_FILENAME = os.environ.get("RESUME_FILENAME", "Resume_UACD.pdf")
 
 # Initialize the client using a StringSession
-SESSION_STRING = os.environ.get("TELEGRAM_SESSION_STRING", "")
+SESSION_STRING = os.environ.get("TELEGRAM_SESSION_STRING", "").strip().strip("'\"")
 client = TelegramClient(StringSession(SESSION_STRING), int(API_ID) if API_ID else 0, API_HASH)
 
 @client.on(events.NewMessage(chats=TARGET_CHANNEL))
@@ -103,15 +103,12 @@ async def main():
         print("Please set TELEGRAM_SESSION_STRING in Render Environment Variables settings.")
         return
 
-    print("Starting Userbot...")
-    await client.start()
-    
-    if not SESSION_STRING:
-        print("\n" + "="*50)
-        print("IMPORTANT: This is your TELEGRAM_SESSION_STRING.")
-        print("Copy the string below and add it to your .env file:")
-        print(client.session.save())
-        print("="*50 + "\n")
+    print("Connecting to Telegram...")
+    await client.connect()
+    if not await client.is_user_authorized():
+        print("CRITICAL ERROR: TELEGRAM_SESSION_STRING is not authorized or expired!")
+        print("Please check your TELEGRAM_SESSION_STRING in Render Environment Variables.")
+        return
         
     print(f"Bot is running! Listening for messages from {TARGET_CHANNEL} containing '{TARGET_BATCH}'...")
     
