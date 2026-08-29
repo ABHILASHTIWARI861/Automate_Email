@@ -25,6 +25,11 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     2. Write a highly relevant subject line.
     3. Write a professional and polite email body applying for this specific internship, matching the requirements with the student's profile.
     
+    IMPORTANT RULES FOR THE EMAIL BODY:
+    - Never include bracketed placeholders like [Phone Number], [LinkedIn/GitHub Profile Link], [Your Name], or [Company Name].
+    - If contact details (Phone, LinkedIn, GitHub) are provided in the student's profile, include those actual details in the sign-off.
+    - If contact details are not provided in the profile, cleanly end with just the student's name (e.g. "Best regards,\nAbhilash Tiwari").
+    
     Respond in strict JSON format like this:
     {{
         "recipient_email": "hr@company.com",
