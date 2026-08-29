@@ -71,8 +71,28 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
         if json_match:
             text = json_match.group(0)
             
-        result = json.loads(text.strip())
-        return result
+        try:
+            result = json.loads(text, strict=False)
+            return result
+        except Exception as parse_err:
+            print(f"JSON parse error ({parse_err}), attempting regex fallback extraction...")
+            
+            recipient_m = re.search(r'"recipient_email"\s*:\s*"([^"]*)"', text)
+            subject_m = re.search(r'"subject"\s*:\s*"([^"]*)"', text)
+            body_m = re.search(r'"body"\s*:\s*"([\s\S]*?)"\s*\}', text)
+            
+            rec_val = recipient_m.group(1) if recipient_m else ""
+            subj_val = subject_m.group(1) if subject_m else "Application for Internship"
+            body_val = body_m.group(1) if body_m else text
+            
+            # Unescape raw newlines/quotes
+            body_val = body_val.replace("\\n", "\n").replace('\\"', '"')
+            
+            return {
+                "recipient_email": rec_val,
+                "subject": subj_val,
+                "body": body_val
+            }
         
     except Exception as e:
         print(f"Error calling Groq API: {e}")
