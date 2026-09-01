@@ -92,4 +92,15 @@ docker build -t automate-mail .
 docker run -d --name automate_mail_bot --env-file .env -v $(pwd)/userbot_session.session:/app/userbot_session.session automate-mail
 ```
 
+### 9. Troubleshooting & Common Errors Guide
+
+| Error / Issue | Probable Cause | Resolution / Fix |
+| :--- | :--- | :--- |
+| `SMTPAuthenticationError: (535, ...)` | Invalid Email or Password | Ensure **2-Step Verification** is ON in Google Account, then generate and use a **16-character App Password** instead of your primary Gmail password. |
+| `GROQ_API_KEY missing / 401 Unauthorized` | Invalid or missing Groq API Key | Verify `GROQ_API_KEY` is set in `.env` or Render Environment Variables. Get a free key at [console.groq.com](https://console.groq.com). |
+| `TELEGRAM_SESSION_STRING unauthorized` | Expired or invalid session string | Re-run `python generate_session.py` locally and update `TELEGRAM_SESSION_STRING` in your environment. |
+| `No Recipient Email Found` | Post did not contain HR email | The bot automatically detects if a post lacks a direct application email address and logs a warning without crashing. |
+| `Render Free Web Service Exiting` | Render requires port binding | The code includes an embedded `aiohttp` web server bound to `PORT` (`0.0.0.0:${PORT}`) to prevent Render from killing the service. |
+
+
 

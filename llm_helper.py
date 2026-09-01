@@ -1,16 +1,20 @@
 import os
 import json
 import re
+import logging
 import requests
 from dotenv import load_dotenv
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
+
 def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
-        print("Warning: GROQ_API_KEY not found in .env")
-        return {"error": "API key not found"}
+        logger.error("Troubleshooting Warning: GROQ_API_KEY missing in environment variables (.env).")
+        return {"error": "GROQ_API_KEY not found in environment variables"}
+
 
     url = "https://api.groq.com/openai/v1/chat/completions"
     
@@ -105,10 +109,13 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
             
         return result
         
+    except requests.exceptions.HTTPError as e:
+        logger.error(f"Groq API HTTP Error: {e}. Check if your GROQ_API_KEY is valid.")
+        return {"error": f"Groq API HTTP Error: {e}"}
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Network error while connecting to Groq API: {e}")
+        return {"error": f"Network Error: {e}"}
     except Exception as e:
-        print(f"Error calling Groq API: {e}")
-        try:
-            print(f"Response details: {response.text}")
-        except:
-            pass
+        logger.error(f"Unexpected Error calling Groq API: {e}")
         return {"error": str(e)}
+

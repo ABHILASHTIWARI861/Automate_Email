@@ -1,11 +1,19 @@
 import os
 import asyncio
+import logging
 from aiohttp import web
 from dotenv import load_dotenv
 from telethon import TelegramClient, events
 from telethon.sessions import StringSession
 from llm_helper import generate_internship_email
 from email_sender import send_email
+
+# Configure structured logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("main")
 
 load_dotenv()
 
@@ -30,18 +38,18 @@ async def handle_new_message(event):
     if not message_text:
         return
         
-    print(f"\nNew message received from {TARGET_CHANNEL}")
+    logger.info(f"New message received from {TARGET_CHANNEL}")
     
     # Check if the message is for the target batch
     if TARGET_BATCH in message_text:
-        print(f"Found keyword '{TARGET_BATCH}'! Generating email draft...")
+        logger.info(f"Found keyword '{TARGET_BATCH}'! Generating email draft...")
         
         # 1. Draft the email
         email_data = generate_internship_email(message_text, USER_PROFILE)
         
         if "error" in email_data:
             err_msg = email_data["error"]
-            print("Error generating email:", err_msg)
+            logger.error(f"Error generating email: {err_msg}")
             await client.send_message('me', f"⚠️ **Email Generation Failed**\n\nError: {err_msg}")
             return
             
@@ -50,17 +58,17 @@ async def handle_new_message(event):
         body = email_data.get("body")
         
         if not recipient:
-            print("Could not find a recipient email in the message.")
+            logger.warning(f"Could not extract a valid recipient email address from post for batch {TARGET_BATCH}.")
             await client.send_message('me', f"⚠️ **No Recipient Email Found**\n\nFound post for batch {TARGET_BATCH}, but could not extract a valid email address to apply.")
             return
             
-        print(f"Draft ready. Sending email to {recipient}...")
+        logger.info(f"Draft ready. Sending email to {recipient}...")
         
         # 2. Send the email
         success = send_email(recipient, subject, body, RESUME_FILENAME)
         
         if success:
-            print(f"Email sent successfully to {recipient}!")
+            logger.info(f"Email sent successfully to {recipient}!")
             # 3. Notify the user in "Saved Messages"
             notification = (
                 f"✅ **Automated Internship Application Sent!**\n\n"
@@ -71,10 +79,10 @@ async def handle_new_message(event):
             )
             await client.send_message('me', notification)
         else:
-            print("Failed to send email. Check SMTP settings.")
+            logger.error("Failed to send email. Please check SMTP settings.")
             await client.send_message('me', "❌ Failed to send automated email. Please check your SMTP settings in .env.")
     else:
-        print(f"Message does not contain the target batch '{TARGET_BATCH}'. Ignored.")
+        logger.info(f"Message ignored (does not contain target batch '{TARGET_BATCH}').")
 
 async def handle(request):
     return web.Response(text="Bot is perfectly running in the background!")
@@ -88,29 +96,29 @@ async def start_dummy_server():
     port = int(os.environ.get("PORT", 8080))
     site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
-    print(f"🌐 Dummy web server started on port {port}")
+    logger.info(f"🌐 Dummy web server started on port {port}")
 
 async def main():
     if not API_ID or not API_HASH:
-        print("Error: TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in environment variables")
+        logger.error("Troubleshooting Error: TELEGRAM_API_ID and TELEGRAM_API_HASH must be set in environment variables.")
         return
         
     # Start the dummy web server first
     await start_dummy_server()
         
     if not SESSION_STRING:
-        print("CRITICAL ERROR: TELEGRAM_SESSION_STRING is missing in environment variables!")
-        print("Please set TELEGRAM_SESSION_STRING in Render Environment Variables settings.")
+        logger.critical("CRITICAL ERROR: TELEGRAM_SESSION_STRING is missing in environment variables!")
+        logger.critical("Troubleshooting: Set TELEGRAM_SESSION_STRING in your environment variables or Render dashboard.")
         return
 
-    print("Connecting to Telegram...")
+    logger.info("Connecting to Telegram...")
     await client.connect()
     if not await client.is_user_authorized():
-        print("CRITICAL ERROR: TELEGRAM_SESSION_STRING is not authorized or expired!")
-        print("Please check your TELEGRAM_SESSION_STRING in Render Environment Variables.")
+        logger.critical("CRITICAL ERROR: TELEGRAM_SESSION_STRING is not authorized or has expired!")
+        logger.critical("Troubleshooting: Re-run generate_session.py to generate a fresh SESSION_STRING.")
         return
         
-    print(f"Bot is running! Listening for messages from {TARGET_CHANNEL} containing '{TARGET_BATCH}'...")
+    logger.info(f"Bot initialized! Listening for messages from {TARGET_CHANNEL} containing '{TARGET_BATCH}'...")
     
     # Run the client until disconnected
     await client.run_until_disconnected()
