@@ -36,6 +36,11 @@ jobs:
           # Stop the build if there are Python syntax errors or undefined names
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
 
+      - name: Verify Docker Build
+        run: |
+          docker build -t automate-mail:latest .
+
+
   deploy:
     name: Continuous Deployment (Render)
     needs: lint-and-test

@@ -64,3 +64,32 @@ This repository includes an automated **GitHub Actions CI/CD workflow** (`.githu
    - **Secret:** Paste your Render Deploy Hook URL.
 6. Click **Add secret**. Future pushes to `main` will now automatically trigger build & deployment on Render!
 
+### 8. Running with Docker & Docker Compose
+
+You can containerize and run this bot seamlessly using Docker:
+
+#### Prerequisites:
+Make sure your `.env` file and `userbot_session.session` file exist in the project directory before starting Docker.
+
+#### Option A: Using Docker Compose (Recommended)
+```bash
+# Build and start container in background (detached mode)
+docker compose up -d
+
+# View live logs
+docker compose logs -f
+
+# Stop the container
+docker compose down
+```
+
+#### Option B: Using Docker Commands directly
+```bash
+# Build Docker image
+docker build -t automate-mail .
+
+# Run container with mounted session and env file
+docker run -d --name automate_mail_bot --env-file .env -v $(pwd)/userbot_session.session:/app/userbot_session.session automate-mail
+```
+
+

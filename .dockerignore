@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+.github/
+README.md
+Procfile
+runtime.txt
+start_bot.bat
+generate_session.bat
+userbot_session.session

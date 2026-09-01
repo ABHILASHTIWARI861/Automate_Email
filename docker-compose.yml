@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  automate-mail:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: automate_mail_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./userbot_session.session:/app/userbot_session.session:rw
+      - ./Resume_UACD.pdf:/app/Resume_UACD.pdf:ro
