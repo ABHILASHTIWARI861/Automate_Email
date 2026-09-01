@@ -47,3 +47,20 @@ Since this script logs in as YOU to read channels you've joined, you need Develo
 - Whenever a new message in the `TARGET_CHANNEL` contains `TARGET_BATCH`, the AI reads it.
 - If it finds an email, it writes and sends an application.
 - You will receive a message in your Telegram **Saved Messages** with the copy of the email sent!
+
+### 7. CI/CD Pipeline (GitHub Actions & Render)
+This repository includes an automated **GitHub Actions CI/CD workflow** (`.github/workflows/ci-cd.yml`).
+
+- **Continuous Integration (CI):** On every `push` or `pull request`, GitHub Actions checks Python syntax and verifies dependencies.
+- **Continuous Deployment (CD):** On pushing to `main` or `master`, it automatically triggers a deployment on Render.
+
+#### Setting up Render Auto-Deploy:
+1. Go to your **Render Dashboard** -> Select your Web Service/Background Worker.
+2. Navigate to **Settings** -> Scroll down to **Deploy Hook**.
+3. Copy the **Deploy Hook URL**.
+4. Go to your **GitHub Repository** -> **Settings** -> **Secrets and variables** -> **Actions**.
+5. Click **New repository secret**:
+   - **Name:** `RENDER_DEPLOY_HOOK_URL`
+   - **Secret:** Paste your Render Deploy Hook URL.
+6. Click **Add secret**. Future pushes to `main` will now automatically trigger build & deployment on Render!
+

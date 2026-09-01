@@ -23,10 +23,14 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     
     Your task is to analyze the announcement and:
     1. Extract the email address where the application should be sent.
-    2. Write a highly relevant subject line.
-    3. Write a professional and polite email body applying for this specific internship, matching the requirements with the student's profile.
+    2. Write a highly relevant subject line with an emoji (e.g., 🎯 or 🚀).
+    3. Write a concise, engaging email body applying for this specific internship.
     
     IMPORTANT RULES FOR THE EMAIL BODY:
+    - Include 2-3 suitable emojis in the body (e.g. 🚀, 💻, 📊, 🙏).
+    - Include EXACTLY ONE short, witty/funny line in Hinglish in the middle of the email.
+    - Write ALL the remaining content of the email in clear, professional English.
+    - Keep the email concise and easy to read.
     - Do NOT output any reasoning, thinking process, or <think> tags.
     - Never include bracketed placeholders like [Phone Number], [LinkedIn/GitHub Profile Link], [Your Name], or [Company Name].
     - If contact details (Phone, LinkedIn, GitHub) are provided in the student's profile, include those actual details in the sign-off.
@@ -35,7 +39,7 @@ def generate_internship_email(channel_message: str, user_profile: str) -> dict:
     Respond in strict JSON format like this:
     {{
         "recipient_email": "hr@company.com",
-        "subject": "Application for Software Engineering Internship",
+        "subject": "Application for Internship Role 🚀",
         "body": "Dear Hiring Manager, ..."
     }}
     If you cannot find a valid email address in the message, leave recipient_email as an empty string.
