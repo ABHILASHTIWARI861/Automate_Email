@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from email_sender import send_email, send_email_gmail_api
+from email_sender import send_email, send_email_brevo, send_email_gmail_api, send_email_resend
 from llm_helper import generate_rag_email
 from rag_engine import DATA_DIR, KnowledgeBaseRAG
 
@@ -222,6 +222,37 @@ async def upload_kb_document(
 
     return {
         "message": f"Uploaded and indexed '{file.filename}' into {doc['chunk_count']} chunks.",
+        "document": doc,
+        "total_chunks": len(kb.chunks),
+    }
+
+
+@app.post("/api/kb/load-sample")
+async def load_sample_kb(request: Request):
+    kb = get_user_kb(request)
+    sample_text = (
+        "Candidate: Alex Verma\n"
+        "Email: alex.verma@example.com | Phone: +91 9876543210\n"
+        "GitHub: https://github.com/alexverma-dev | LinkedIn: https://linkedin.com/in/alexverma-dev\n\n"
+        "Education:\n"
+        "- B.E. in Computer Science & AI (2023 - 2027), CGPA: 8.5/10\n\n"
+        "Experience:\n"
+        "- Software Engineering Intern at CloudScale AI (6 months): Built production FastAPI and React web apps, "
+        "implemented RAG-based document search chatbots, and automated CI/CD deployments with Docker.\n\n"
+        "Projects:\n"
+        "1. Real-Time Collaborative Code Runner: React, Node.js, Express, MongoDB, Docker, AWS Lambda, WebSockets.\n"
+        "2. RAG Career Assistant: Python, FastAPI, Scikit-learn TF-IDF cosine similarity, Groq LLM, Gmail API.\n"
+        "3. Vision Safety Monitor: YOLOv8 real-time object detection and FastAPI inference service.\n\n"
+        "Skills: Python, JavaScript, TypeScript, React, Node.js, FastAPI, MongoDB, PostgreSQL, Docker, AWS, RAG, LLMs."
+    )
+    doc = kb.add_document(
+        file_bytes=sample_text.encode("utf-8"),
+        filename="sample_candidate_profile.txt",
+        doc_type="resume",
+        is_primary_resume=False,
+    )
+    return {
+        "message": f"Loaded sample profile into {doc['chunk_count']} chunks for quick demo!",
         "document": doc,
         "total_chunks": len(kb.chunks),
     }
@@ -511,16 +542,40 @@ async def send_email_endpoint(req: SendEmailRequest, request: Request):
                     attachment_path=attachment_path,
                 )
     else:
-        success, message = send_email(
-            to_email=req.to_email,
-            subject=req.subject,
-            body=req.body,
-            attachment_path=attachment_path,
-            sender_email=req.sender_email,
-            sender_password=req.sender_password,
-            smtp_server=req.smtp_server,
-            smtp_port=req.smtp_port,
-        )
+        brevo_key = os.environ.get("BREVO_API_KEY", "").strip()
+        brevo_sender = (os.environ.get("BREVO_SENDER_EMAIL") or os.environ.get("EMAIL_ADDRESS") or "").strip()
+        resend_key = os.environ.get("RESEND_API_KEY", "").strip()
+        resend_sender = os.environ.get("RESEND_SENDER_EMAIL", "onboarding@resend.dev").strip()
+
+        if brevo_key and brevo_sender:
+            success, message = send_email_brevo(
+                api_key=brevo_key,
+                from_email=brevo_sender,
+                to_email=req.to_email,
+                subject=req.subject,
+                body=req.body,
+                attachment_path=attachment_path,
+            )
+        elif resend_key:
+            success, message = send_email_resend(
+                api_key=resend_key,
+                from_email=resend_sender,
+                to_email=req.to_email,
+                subject=req.subject,
+                body=req.body,
+                attachment_path=attachment_path,
+            )
+        else:
+            success, message = send_email(
+                to_email=req.to_email,
+                subject=req.subject,
+                body=req.body,
+                attachment_path=attachment_path,
+                sender_email=req.sender_email,
+                sender_password=req.sender_password,
+                smtp_server=req.smtp_server,
+                smtp_port=req.smtp_port,
+            )
 
     if not success:
         raise HTTPException(status_code=400, detail=message)

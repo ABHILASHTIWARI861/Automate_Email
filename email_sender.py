@@ -153,3 +153,79 @@ def send_email_gmail_api(
     except Exception:
         err_detail = resp.text
     return False, f"Gmail API error ({resp.status_code}): {err_detail}", resp.status_code
+
+
+def send_email_brevo(
+    api_key: str,
+    from_email: str,
+    to_email: str,
+    subject: str,
+    body: str,
+    attachment_path: Optional[str] = None,
+) -> tuple[bool, str]:
+    """Send an email over HTTPS via Brevo Transactional Email API (Render-friendly)."""
+    payload = {
+        "sender": {"email": from_email},
+        "to": [{"email": to_email.strip()}],
+        "subject": subject.strip(),
+        "textContent": body,
+    }
+    if attachment_path and os.path.exists(attachment_path):
+        try:
+            with open(attachment_path, "rb") as f:
+                payload["attachment"] = [
+                    {
+                        "name": os.path.basename(attachment_path),
+                        "content": base64.b64encode(f.read()).decode("utf-8"),
+                    }
+                ]
+        except Exception as e:
+            return False, f"Failed to attach resume: {e}"
+
+    resp = requests.post(
+        "https://api.brevo.com/v3/smtp/email",
+        headers={"api-key": api_key, "Content-Type": "application/json"},
+        json=payload,
+        timeout=30,
+    )
+    if resp.status_code in (200, 201, 202):
+        return True, f"Email sent via Brevo HTTPS API to {to_email}!"
+    return False, f"Brevo API error ({resp.status_code}): {resp.text}"
+
+
+def send_email_resend(
+    api_key: str,
+    from_email: str,
+    to_email: str,
+    subject: str,
+    body: str,
+    attachment_path: Optional[str] = None,
+) -> tuple[bool, str]:
+    """Send an email over HTTPS via Resend Email API (Render-friendly)."""
+    payload = {
+        "from": from_email,
+        "to": [to_email.strip()],
+        "subject": subject.strip(),
+        "text": body,
+    }
+    if attachment_path and os.path.exists(attachment_path):
+        try:
+            with open(attachment_path, "rb") as f:
+                payload["attachments"] = [
+                    {
+                        "filename": os.path.basename(attachment_path),
+                        "content": base64.b64encode(f.read()).decode("utf-8"),
+                    }
+                ]
+        except Exception as e:
+            return False, f"Failed to attach resume: {e}"
+
+    resp = requests.post(
+        "https://api.resend.com/emails",
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json=payload,
+        timeout=30,
+    )
+    if resp.status_code in (200, 201, 202):
+        return True, f"Email sent via Resend HTTPS API to {to_email}!"
+    return False, f"Resend API error ({resp.status_code}): {resp.text}"

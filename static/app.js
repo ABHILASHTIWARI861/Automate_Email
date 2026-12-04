@@ -251,6 +251,24 @@ $("upload-form").addEventListener("submit", async (e) => {
   }
 });
 
+$("load-sample-btn").addEventListener("click", async () => {
+  const btn = $("load-sample-btn");
+  btn.disabled = true;
+  btn.textContent = "Loading...";
+  try {
+    const res = await fetch("/api/kb/load-sample", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to load demo profile");
+    showToast(data.message, "success");
+    await fetchKB();
+  } catch (err) {
+    showToast(err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Load Demo Profile";
+  }
+});
+
 // Live Similarity Search
 $("search-btn").addEventListener("click", async () => {
   const query = $("search-query").value.trim();
@@ -409,6 +427,28 @@ $("generate-btn").addEventListener("click", async () => {
     btn.disabled = false;
     btn.textContent = "Run RAG & Generate Personalized Mail";
   }
+});
+
+// ---------- Copy & Open in Gmail (Zero OAuth friction for Recruiters) ----------
+$("copy-draft-btn").addEventListener("click", async () => {
+  const subject = $("draft-subject").value.trim();
+  const body = $("draft-body").value.trim();
+  if (!subject && !body) return showToast("Generate or write a draft first.", "error");
+  await navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+  showToast("Subject & email body copied to clipboard!", "success");
+});
+
+$("open-gmail-btn").addEventListener("click", () => {
+  const to = $("draft-to").value.trim();
+  const subject = $("draft-subject").value.trim();
+  const body = $("draft-body").value.trim();
+  if (!subject && !body) return showToast("Generate or write a draft first.", "error");
+  const gmailUrl =
+    `https://mail.google.com/mail/?view=cm&fs=1` +
+    `&to=${encodeURIComponent(to)}` +
+    `&su=${encodeURIComponent(subject)}` +
+    `&body=${encodeURIComponent(body)}`;
+  window.open(gmailUrl, "_blank", "noopener,noreferrer");
 });
 
 // ---------- Send Email ----------
