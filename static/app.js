@@ -3,6 +3,7 @@ const state = {
   kb: null,
   googleOAuth: {
     configured: false,
+    serverEmailConfigured: false,
     connected: false,
     email: null,
   },
@@ -84,6 +85,7 @@ async function fetchGoogleAuthStatus() {
     const data = await res.json();
     state.googleOAuth = {
       configured: Boolean(data.oauth_configured),
+      serverEmailConfigured: Boolean(data.server_email_configured),
       connected: Boolean(data.connected),
       email: data.email || null,
     };
@@ -459,6 +461,16 @@ $("send-btn").addEventListener("click", async () => {
 
   if (!to_email || !subject || !body) {
     return showToast("Recipient email, subject, and body are required.", "error");
+  }
+
+  const hasSender =
+    state.googleOAuth.connected ||
+    state.googleOAuth.serverEmailConfigured ||
+    Boolean(state.settings.email && state.settings.password);
+
+  if (!hasSender) {
+    $("settings-modal").classList.remove("hidden");
+    return showToast("Connect Google in Settings to send directly, or click 'Open in Gmail'.", "info");
   }
 
   const btn = $("send-btn");

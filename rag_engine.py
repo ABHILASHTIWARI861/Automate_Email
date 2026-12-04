@@ -77,10 +77,25 @@ class KnowledgeBaseRAG:
         if ext == ".pdf":
             reader = PdfReader(file_path)
             pages = []
+            links = []
             for page in reader.pages:
                 txt = page.extract_text() or ""
                 if txt.strip():
                     pages.append(txt)
+                # Extract clickable hyperlink URIs (e.g. LinkedIn, GitHub, Portfolio)
+                annots = page.get("/Annots") or []
+                for annot in annots:
+                    try:
+                        obj = annot.get_object()
+                        action = obj.get("/A")
+                        if action and "/URI" in action:
+                            uri = str(action["/URI"]).strip()
+                            if uri.startswith(("http://", "https://")) and uri not in links:
+                                links.append(uri)
+                    except Exception:
+                        pass
+            if links:
+                pages.append("Embedded Profile Links:\n" + "\n".join(links))
             raw_text = "\n".join(pages)
         else:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:

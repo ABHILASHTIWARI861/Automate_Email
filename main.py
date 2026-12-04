@@ -1,3 +1,6 @@
+import base64
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -364,6 +367,45 @@ def _save_oauth_tokens(tokens: dict) -> None:
         json.dump(tokens, f, ensure_ascii=False, indent=2)
 
 
+def _oauth_signing_secret() -> bytes:
+    raw = (
+        os.environ.get("SESSION_SECRET")
+        or os.environ.get("GOOGLE_CLIENT_SECRET")
+        or os.environ.get("GROQ_API_KEY")
+        or "automail-dev-secret"
+    )
+    return hashlib.sha256(raw.encode("utf-8")).digest()
+
+
+def _sign_oauth_cookie(payload: dict) -> str:
+    raw = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    sig = hmac.new(_oauth_signing_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{raw}.{sig}"
+
+
+def _verify_oauth_cookie(token_str: Optional[str]) -> Optional[dict]:
+    if not token_str or "." not in token_str:
+        return None
+    try:
+        raw, sig = token_str.rsplit(".", 1)
+        expected = hmac.new(_oauth_signing_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        return json.loads(base64.urlsafe_b64decode(raw.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _get_oauth_user(request: Request) -> Optional[dict]:
+    # Prefer signed cookie (survives Render restarts/redeploys), fallback to local file
+    cookie_user = _verify_oauth_cookie(request.cookies.get("automail_oauth_token"))
+    if cookie_user and cookie_user.get("access_token"):
+        return cookie_user
+    session_id = request.cookies.get("automail_oauth_id")
+    tokens = _load_oauth_tokens()
+    return tokens.get(session_id) if session_id else None
+
+
 def _get_google_redirect_uri(request: Request) -> str:
     env_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
     if env_uri:
@@ -380,12 +422,15 @@ async def google_auth_status(request: Request):
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
     configured = bool(client_id and client_secret)
+    server_email_configured = bool(
+        (os.environ.get("BREVO_API_KEY") and (os.environ.get("BREVO_SENDER_EMAIL") or os.environ.get("EMAIL_ADDRESS")))
+        or os.environ.get("RESEND_API_KEY")
+    )
 
-    session_id = request.cookies.get("automail_oauth_id")
-    tokens = _load_oauth_tokens()
-    user_info = tokens.get(session_id) if session_id else None
+    user_info = _get_oauth_user(request)
     return {
         "oauth_configured": configured,
+        "server_email_configured": server_email_configured,
         "connected": bool(user_info and user_info.get("access_token")),
         "email": user_info.get("email") if user_info else None,
     }
@@ -459,19 +504,27 @@ async def google_callback(request: Request, code: Optional[str] = None, state: O
     )
     user_email = user_resp.json().get("email", "") if user_resp.status_code == 200 else ""
 
-    session_id = secrets.token_urlsafe(24)
-    tokens = _load_oauth_tokens()
-    tokens[session_id] = {
+    oauth_payload = {
         "email": user_email,
         "access_token": access_token,
         "refresh_token": refresh_token,
     }
+    session_id = secrets.token_urlsafe(24)
+    tokens = _load_oauth_tokens()
+    tokens[session_id] = oauth_payload
     _save_oauth_tokens(tokens)
 
     resp = RedirectResponse("/?google_connected=1")
     resp.set_cookie(
         key="automail_oauth_id",
         value=session_id,
+        httponly=True,
+        samesite="lax",
+        max_age=60 * 60 * 24 * 30,
+    )
+    resp.set_cookie(
+        key="automail_oauth_token",
+        value=_sign_oauth_cookie(oauth_payload),
         httponly=True,
         samesite="lax",
         max_age=60 * 60 * 24 * 30,
@@ -489,6 +542,7 @@ async def google_logout(request: Request):
             _save_oauth_tokens(tokens)
     resp = JSONResponse({"message": "Disconnected Google account."})
     resp.delete_cookie("automail_oauth_id")
+    resp.delete_cookie("automail_oauth_token")
     return resp
 
 
@@ -504,8 +558,8 @@ async def send_email_endpoint(req: SendEmailRequest, request: Request):
 
     # Prefer Google OAuth2 (Gmail API) if user is connected
     session_id = request.cookies.get("automail_oauth_id")
-    tokens = _load_oauth_tokens()
-    oauth_user = tokens.get(session_id) if session_id else None
+    oauth_user = _get_oauth_user(request)
+    refreshed_cookie_val = None
 
     if oauth_user and oauth_user.get("access_token"):
         success, message, status_code = send_email_gmail_api(
@@ -531,8 +585,11 @@ async def send_email_endpoint(req: SendEmailRequest, request: Request):
             if refresh_resp.status_code == 200:
                 new_access = refresh_resp.json().get("access_token")
                 oauth_user["access_token"] = new_access
-                tokens[session_id] = oauth_user
-                _save_oauth_tokens(tokens)
+                if session_id:
+                    tokens = _load_oauth_tokens()
+                    tokens[session_id] = oauth_user
+                    _save_oauth_tokens(tokens)
+                refreshed_cookie_val = _sign_oauth_cookie(oauth_user)
                 success, message, _ = send_email_gmail_api(
                     access_token=new_access,
                     from_email=oauth_user.get("email", "me"),
@@ -594,7 +651,16 @@ async def send_email_endpoint(req: SendEmailRequest, request: Request):
     )
     _save_json_list(hpath, history[:50])
 
-    return {"message": message, "history": history[:20]}
+    resp = JSONResponse({"message": message, "history": history[:20]})
+    if refreshed_cookie_val:
+        resp.set_cookie(
+            key="automail_oauth_token",
+            value=refreshed_cookie_val,
+            httponly=True,
+            samesite="lax",
+            max_age=60 * 60 * 24 * 30,
+        )
+    return resp
 
 
 @app.get("/api/email/history")

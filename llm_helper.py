@@ -84,8 +84,8 @@ TASK:
 STRICT RULES:
 - Write 100% in clean, professional English.
 - Do NOT invent or exaggerate any skill, company, GPA, or project not found in the retrieved context.
-- Never leave bracketed placeholders like [Your Name], [Phone], [Company Name], or [Link]. If company name is unknown, say "your team" or "your organization".
-- Include actual contact details found in the context (Phone, LinkedIn, GitHub, Email) in the sign-off.
+- Never leave bracketed placeholders like [Your Name], [Phone], [Company Name], [LinkedIn], [GitHub], or [Link]. If a specific link (e.g. LinkedIn or GitHub URL) is NOT present as an actual URL in the retrieved context, omit that line completely instead of writing a placeholder.
+- Include only actual contact details/URLs found in the context (Phone, Email, LinkedIn URL, GitHub URL) in the sign-off.
 - Output ONLY valid JSON in this exact structure:
 {{
   "recipient_email": "{recipient_email}",
