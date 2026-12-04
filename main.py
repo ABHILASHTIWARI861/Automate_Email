@@ -476,7 +476,7 @@ async def send_email_endpoint(req: SendEmailRequest, request: Request):
     tokens = _load_oauth_tokens()
     oauth_user = tokens.get(session_id) if session_id else None
 
-    if oauth_user and oauth_user.get("access_token") and not (req.sender_email and req.sender_password):
+    if oauth_user and oauth_user.get("access_token"):
         success, message, status_code = send_email_gmail_api(
             access_token=oauth_user["access_token"],
             from_email=oauth_user.get("email", "me"),

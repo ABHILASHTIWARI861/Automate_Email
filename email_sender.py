@@ -96,6 +96,13 @@ def send_email(
         err = f"SMTP Error: {e}"
         logger.error(err)
         return False, err
+    except OSError as e:
+        err = (
+            f"SMTP network error ({e}). Cloud hosts like Render Free Tier block outbound SMTP ports (587/465). "
+            "Please use 'Connect with Google (OAuth 2.0)' in Sender Email Settings instead."
+        )
+        logger.error(err)
+        return False, err
     except Exception as e:
         err = f"Unexpected error while sending email: {e}"
         logger.error(err)
