@@ -1,4 +1,8 @@
-telethon
+fastapi
+uvicorn[standard]
+python-multipart
 python-dotenv
-aiohttp
 requests
+pypdf
+scikit-learn
+numpy

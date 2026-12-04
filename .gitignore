@@ -11,3 +11,6 @@ userbot_session.session
 __pycache__/
 *.py[cod]
 *$py.class
+
+# User uploads, OAuth tokens, runtime data
+data/

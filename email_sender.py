@@ -1,67 +1,148 @@
+import base64
+import logging
 import os
 import smtplib
-import logging
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+import ssl
 from email.mime.application import MIMEApplication
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from typing import Optional
+
+import requests
 from dotenv import load_dotenv
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-def send_email(to_email: str, subject: str, body: str, attachment_path: str = None) -> bool:
-    smtp_server = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
-    smtp_port = int(os.environ.get("SMTP_PORT", 587))
-    from_email = os.environ.get("EMAIL_ADDRESS")
-    password = os.environ.get("EMAIL_PASSWORD")
+
+def send_email(
+    to_email: str,
+    subject: str,
+    body: str,
+    attachment_path: Optional[str] = None,
+    sender_email: Optional[str] = None,
+    sender_password: Optional[str] = None,
+    smtp_server: Optional[str] = None,
+    smtp_port: Optional[int] = None,
+) -> tuple[bool, str]:
+    """Send an email via SMTP with optional PDF/file attachment.
+
+    Returns (success, message).
+    """
+    server_host = smtp_server or os.environ.get("SMTP_SERVER", "smtp.gmail.com")
+    server_port = int(smtp_port or os.environ.get("SMTP_PORT", 587))
+    from_email = (sender_email or os.environ.get("EMAIL_ADDRESS") or "").strip()
+    password = (sender_password or os.environ.get("EMAIL_PASSWORD") or "").replace(" ", "").strip()
 
     if not from_email or not password:
-        logger.error("Troubleshooting Error: EMAIL_ADDRESS or EMAIL_PASSWORD missing in environment variables (.env).")
-        return False
+        msg = "Sender email or App Password is missing. Enter your credentials in Sender Settings."
+        logger.error(msg)
+        return False, msg
 
     msg = MIMEMultipart()
-    msg['From'] = from_email
-    msg['To'] = to_email
-    msg['Subject'] = subject
+    msg["From"] = from_email
+    msg["To"] = to_email.strip()
+    msg["Subject"] = subject.strip()
 
-    msg.attach(MIMEText(body, 'plain'))
-    
-    # Handle Attachment
-    if attachment_path:
-        if os.path.exists(attachment_path):
-            try:
-                with open(attachment_path, "rb") as f:
-                    part = MIMEApplication(f.read(), Name=os.path.basename(attachment_path))
-                
-                # After the file is closed
-                part['Content-Disposition'] = f'attachment; filename="{os.path.basename(attachment_path)}"'
-                msg.attach(part)
-                logger.info(f"Attached file '{os.path.basename(attachment_path)}' successfully.")
-            except Exception as e:
-                logger.error(f"Failed to attach file {attachment_path}: {e}")
-        else:
-            logger.warning(f"Attachment {attachment_path} not found. Sending without it.")
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    if attachment_path and os.path.exists(attachment_path):
+        try:
+            with open(attachment_path, "rb") as f:
+                part = MIMEApplication(f.read(), Name=os.path.basename(attachment_path))
+            part["Content-Disposition"] = f'attachment; filename="{os.path.basename(attachment_path)}"'
+            msg.attach(part)
+            logger.info("Attached file '%s' successfully.", os.path.basename(attachment_path))
+        except Exception as e:
+            logger.error("Failed to attach file %s: %s", attachment_path, e)
+            return False, f"Failed to attach resume: {e}"
 
     try:
-        logger.info(f"Connecting to SMTP server {smtp_server}:{smtp_port}...")
-        server = smtplib.SMTP(smtp_server, smtp_port, timeout=30)
-        server.starttls()
+        logger.info("Connecting to SMTP server %s:%s as %s...", server_host, server_port, from_email)
+        context = ssl.create_default_context()
+        if server_port == 465:
+            server = smtplib.SMTP_SSL(server_host, server_port, timeout=30, context=context)
+            server.ehlo()
+        else:
+            server = smtplib.SMTP(server_host, server_port, timeout=30)
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
         server.login(from_email, password)
         server.send_message(msg)
         server.quit()
-        logger.info(f"Email sent successfully to {to_email}!")
-        return True
-    except smtplib.SMTPAuthenticationError as e:
-        logger.error(f"SMTP Authentication Error: {e}. Please check your EMAIL_ADDRESS and Gmail App Password.")
-        return False
+        logger.info("Email sent successfully to %s!", to_email)
+        return True, f"Email sent successfully to {to_email}!"
+    except smtplib.SMTPAuthenticationError:
+        err = (
+            "SMTP Authentication failed (invalid email or App Password). "
+            "Open 'Sender Email Settings' and enter a valid 16-character Gmail App Password."
+        )
+        logger.error(err)
+        return False, err
+    except smtplib.SMTPServerDisconnected:
+        err = (
+            "Gmail rejected or closed the SMTP connection (likely an expired/invalid App Password). "
+            "Open 'Sender Email Settings' (top-right) and enter a fresh 16-character Gmail App Password."
+        )
+        logger.error(err)
+        return False, err
     except smtplib.SMTPConnectError as e:
-        logger.error(f"SMTP Connection Error: {e}. Failed to connect to {smtp_server}:{smtp_port}.")
-        return False
+        err = f"Failed to connect to SMTP server {server_host}:{server_port} ({e})."
+        logger.error(err)
+        return False, err
     except smtplib.SMTPException as e:
-        logger.error(f"SMTP Error: {e}")
-        return False
+        err = f"SMTP Error: {e}"
+        logger.error(err)
+        return False, err
     except Exception as e:
-        logger.error(f"Unexpected error while sending email: {e}")
-        return False
+        err = f"Unexpected error while sending email: {e}"
+        logger.error(err)
+        return False, err
 
+
+def send_email_gmail_api(
+    access_token: str,
+    from_email: str,
+    to_email: str,
+    subject: str,
+    body: str,
+    attachment_path: Optional[str] = None,
+) -> tuple[bool, str, int]:
+    """Send an email via Gmail REST API using an OAuth2 access token.
+
+    Returns (success, message, http_status_code).
+    """
+    msg = MIMEMultipart()
+    msg["From"] = from_email
+    msg["To"] = to_email.strip()
+    msg["Subject"] = subject.strip()
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    if attachment_path and os.path.exists(attachment_path):
+        try:
+            with open(attachment_path, "rb") as f:
+                part = MIMEApplication(f.read(), Name=os.path.basename(attachment_path))
+            part["Content-Disposition"] = f'attachment; filename="{os.path.basename(attachment_path)}"'
+            msg.attach(part)
+        except Exception as e:
+            return False, f"Failed to attach resume: {e}", 400
+
+    raw_b64 = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
+    resp = requests.post(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        },
+        json={"raw": raw_b64},
+        timeout=30,
+    )
+    if resp.status_code in (200, 201, 202):
+        return True, f"Email sent via Google OAuth to {to_email}!", resp.status_code
+    try:
+        err_detail = resp.json().get("error", {}).get("message", resp.text)
+    except Exception:
+        err_detail = resp.text
+    return False, f"Gmail API error ({resp.status_code}): {err_detail}", resp.status_code

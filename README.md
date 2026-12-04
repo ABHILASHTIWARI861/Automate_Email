@@ -1,6 +1,6 @@
 # Telegram Channel Internship Automator
 
-This script acts as your personal Telegram Userbot. It monitors a specific channel for messages about internships for your batch (e.g., "2027"), automatically drafts a personalized email using Gemini AI, and sends it via your Gmail account. It then notifies you in your "Saved Messages".
+This script acts as your personal Telegram Userbot. It monitors a specific channel for messages about internships for your batch (e.g., "2027"), automatically drafts a personalized email using Gemini AI, and sends it directly via your Gmail account.
 
 ## Setup Instructions
 
@@ -45,8 +45,7 @@ Since this script logs in as YOU to read channels you've joined, you need Develo
 ### 6. How it works
 - The script runs in the background.
 - Whenever a new message in the `TARGET_CHANNEL` contains `TARGET_BATCH`, the AI reads it.
-- If it finds an email, it writes and sends an application.
-- You will receive a message in your Telegram **Saved Messages** with the copy of the email sent!
+- It connects via SMTP and sends the application with your resume attached, logging the full status in your console/logs.
 
 ### 7. CI/CD Pipeline (GitHub Actions & Render)
 This repository includes an automated **GitHub Actions CI/CD workflow** (`.github/workflows/ci-cd.yml`).

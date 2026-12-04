@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoMail RAG Studio — Personalized Application Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 font-bold text-white">
+          AR
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">AutoMail RAG Studio</h1>
+          <p class="text-xs text-slate-400">Real-Time Chunking · Similarity Search · Personalized LLM Mail</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="stat-docs" class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+          Docs: 0
+        </span>
+        <span id="stat-chunks" class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+          Chunks: 0
+        </span>
+        <button id="open-settings-btn"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-2 transition">
+          <span id="sender-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="sender-label">Sender Email Settings</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium transition-all"></div>
+
+  <!-- Main Grid -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Knowledge Base & Similarity Search -->
+    <section class="lg:col-span-5 space-y-5">
+
+      <!-- Upload Card -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400">1. Knowledge Base</h2>
+          <span class="text-xs text-slate-400">PDF, TXT, MD</span>
+        </div>
+
+        <form id="upload-form" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Document Type</label>
+              <select id="doc-type" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="resume">Resume / CV</option>
+                <option value="certificate">Certificate</option>
+                <option value="education">Education / Marks</option>
+                <option value="project">Project / Portfolio</option>
+              </select>
+            </div>
+            <div class="flex items-end pb-1">
+              <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input id="is-primary-resume" type="checkbox" class="rounded bg-slate-950 border-slate-700 text-indigo-500 focus:ring-indigo-500" />
+                Attach as Primary Resume
+              </label>
+            </div>
+          </div>
+
+          <label id="dropzone"
+            class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-indigo-500/70 rounded-xl p-5 cursor-pointer bg-slate-950/50 transition text-center">
+            <input id="file-input" type="file" accept=".pdf,.txt,.md" class="hidden" />
+            <svg class="w-7 h-7 text-indigo-400 mb-2" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+            </svg>
+            <span id="file-label" class="text-xs font-medium text-slate-300">Click to choose or drag & drop Resume / Docs</span>
+            <span class="text-[11px] text-slate-500 mt-1">Auto-parsed & chunked into vector index in real time</span>
+          </label>
+
+          <button type="submit" id="upload-btn"
+            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-lg shadow-indigo-600/20 disabled:opacity-50">
+            Upload & Index Document
+          </button>
+        </form>
+      </div>
+
+      <!-- Indexed Documents List -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-200">Indexed Documents</h3>
+          <button id="view-all-chunks-btn" class="text-xs text-indigo-400 hover:text-indigo-300">Inspect All Chunks</button>
+        </div>
+        <div id="kb-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+          <p class="text-xs text-slate-500">Loading knowledge base...</p>
+        </div>
+      </div>
+
+      <!-- Live Similarity Search Tester -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <h3 class="text-sm font-semibold text-slate-200 mb-2">Live Similarity Search</h3>
+        <p class="text-xs text-slate-400 mb-3">Test how the RAG engine matches skills or job keywords against your chunks.</p>
+        <div class="flex gap-2">
+          <input id="search-query" type="text" placeholder="e.g. React Node.js AWS RAG Python"
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          <button id="search-btn"
+            class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+            Search
+          </button>
+        </div>
+        <div id="search-results" class="mt-3 space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: Recruiter Picker, JD Input, RAG Draft & Send -->
+    <section class="lg:col-span-7 space-y-5">
+
+      <!-- Job Description & Recruiter Card -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400">2. Target Role & Recruiter</h2>
+          <button id="toggle-add-recruiter" class="text-xs text-indigo-400 hover:text-indigo-300">+ Save New Recruiter</button>
+        </div>
+
+        <!-- Quick Add Recruiter Form (Collapsible) -->
+        <div id="add-recruiter-box" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="new-rec-company" type="text" placeholder="Company (e.g. Google)"
+              class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+            <input id="new-rec-email" type="email" placeholder="hr@company.com"
+              class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+            <input id="new-rec-role" type="text" placeholder="Role (optional)"
+              class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button id="cancel-add-recruiter" type="button" class="px-3 py-1 text-xs text-slate-400 hover:text-slate-200">Cancel</button>
+            <button id="save-recruiter-btn" type="button" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white">Save Recruiter</button>
+          </div>
+        </div>
+
+        <!-- Searchable Recruiter Combobox + Company -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="relative">
+            <label class="block text-xs text-slate-400 mb-1">Recruiter Email (Search Dropdown or Type)</label>
+            <input id="recruiter-input" type="text" autocomplete="off"
+              placeholder="Search saved recruiters or type email..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+            <div id="recruiter-dropdown"
+              class="hidden absolute left-0 right-0 mt-1 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-52 overflow-y-auto z-20">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Company Name (Optional)</label>
+            <input id="company-input" type="text" placeholder="e.g. Infosys / Startup Name"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Job Description -->
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Job Description / Internship Post</label>
+          <textarea id="jd-input" rows="4"
+            placeholder="Paste the job description, required skills (e.g. Full-Stack Developer, React, Node.js, FastAPI, AI/RAG), or Telegram hiring post here..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Top-K Chunks:</span>
+            <select id="top-k-select" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+              <option value="3">3</option>
+              <option value="5" selected>5</option>
+              <option value="8">8</option>
+            </select>
+          </div>
+          <button id="generate-btn"
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 transition disabled:opacity-50">
+            Run RAG & Generate Personalized Mail
+          </button>
+        </div>
+      </div>
+
+      <!-- Retrieved Context Preview -->
+      <div id="rag-context-card" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">RAG Retrieved Context (Grounded Facts)</h3>
+          <span id="rag-chunks-badge" class="text-[11px] text-slate-400"></span>
+        </div>
+        <div id="rag-chunks-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-48 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Draft Editor & Dispatch -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400">3. Personalized Email Draft & Send</h2>
+          <span id="primary-resume-badge" class="text-[11px] text-slate-400">Attachment: None</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">To (Recipient Email)</label>
+            <input id="draft-to" type="email" placeholder="recruiter@company.com"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Subject</label>
+            <input id="draft-subject" type="text" placeholder="Application for Full-Stack Developer - ..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Email Body (Editable)</label>
+          <textarea id="draft-body" rows="8"
+            placeholder="Your RAG-personalized email draft will appear here..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="attach-resume-chk" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-indigo-500" />
+            Attach Primary Resume PDF
+          </label>
+          <button id="send-btn"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition disabled:opacity-50">
+            Send Personalized Mail
+          </button>
+        </div>
+      </div>
+
+      <!-- Sent History -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <h3 class="text-sm font-semibold text-slate-200 mb-2.5">Recent Sent Emails</h3>
+        <div id="history-list" class="space-y-2 max-h-44 overflow-y-auto pr-1 text-xs text-slate-400">
+          No emails sent yet.
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Sender Credentials & API Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Sender Email & API Settings</h3>
+        <button id="close-settings-btn" class="text-slate-400 hover:text-white text-lg">&times;</button>
+      </div>
+
+      <!-- Google OAuth 2.0 Section -->
+      <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-400">Option 1: Google OAuth 2.0 (Recommended)</span>
+          <span id="google-oauth-badge" class="text-[11px] text-slate-400">Not connected</span>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          Sign in with Google's official 2-Step Verification — no App Password needed.
+        </p>
+        <div class="flex items-center gap-2">
+          <a id="google-connect-btn" href="/auth/google/login"
+            class="flex-1 py-2 px-3 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-semibold text-center transition">
+            Connect with Google
+          </a>
+          <button id="google-disconnect-btn" type="button"
+            class="hidden px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 text-xs font-medium">
+            Disconnect
+          </button>
+        </div>
+        <p id="google-oauth-hint" class="hidden text-[11px] text-amber-300/90">
+          Set <code>GOOGLE_CLIENT_ID</code> &amp; <code>GOOGLE_CLIENT_SECRET</code> in <code>.env</code> (Redirect URI: <code>http://127.0.0.1:8000/auth/google/callback</code>).
+        </p>
+      </div>
+
+      <div class="border-t border-slate-800 pt-3">
+        <p class="text-xs font-semibold text-slate-300 mb-2">Option 2: Gmail App Password (Fallback)</p>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Your Email Address (Gmail)</label>
+          <input id="cfg-email" type="email" placeholder="yourname@gmail.com"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Gmail App Password (16 chars)</label>
+          <input id="cfg-password" type="password" placeholder="xxxx xxxx xxxx xxxx"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">
+            Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App Passwords.
+          </p>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Custom Groq API Key (Optional)</label>
+          <input id="cfg-groq" type="password" placeholder="Leave blank to use server default"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="cfg-remember" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-indigo-500" />
+          Remember in this browser (localStorage)
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="clear-settings-btn" class="px-3 py-2 rounded-lg text-xs text-rose-400 hover:bg-rose-950/40">Clear</button>
+        <button id="save-settings-btn" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chunk Inspector Modal -->
+  <div id="chunks-modal" class="fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="chunks-modal-title" class="text-base font-semibold text-white">Document Chunks</h3>
+        <button id="close-chunks-btn" class="text-slate-400 hover:text-white text-lg">&times;</button>
+      </div>
+      <div id="chunks-modal-body" class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
